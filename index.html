@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EXAM SYSTEM PRO - 2026</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Assistant:wght@300;400;700;800&display=swap');
+        body { font-family: 'Assistant', sans-serif; background-color: #0f172a; color: white; }
+        .btn-choice { transition: all 0.2s; border: 2px solid #334155; cursor:pointer; }
+        .selected { border-color: #3b82f6 !important; background: #1e293b !important; box-shadow: 0 0 15px rgba(59, 130, 246, 0.4); }
+        .glass-panel { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(10px); }
+        
+        /* מחלקות לסמון תשובות - שימוש ב-!important כדי לנצח את Tailwind */
+        .correct-ans { background-color: #059669 !important; border-color: #34d399 !important; color: white !important; font-weight: bold; }
+        .wrong-ans { background-color: #dc2626 !important; border-color: #f87171 !important; color: white !important; }
+    </style>
+</head>
+<body class="p-4 md:p-10" onload="loadAllData()">
+    <div class="max-w-5xl mx-auto">
+        
+        <header class="text-center mb-10">
+            <h1 class="text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-indigo-500 mb-2 italic">EXAM SYSTEM</h1>
+            <p id="loading-status" class="text-yellow-500 animate-pulse italic font-bold text-lg">טוען קבצי נתונים...</p>
+        </header>
+
+        <div id="screen-setup" class="hidden glass-panel p-8 rounded-3xl shadow-2xl border border-slate-700">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <div class="space-y-6">
+                    <div>
+                        <p class="font-bold text-blue-300 mb-3 border-b border-slate-700 pb-1">1. בחר סוג פעילות:</p>
+                        <div class="flex flex-col gap-2">
+                            <button onclick="setSource('practice')" id="src-practice" class="btn-choice p-4 rounded-xl text-right">📚 שאלות תרגול (System Program)</button>
+                            <button onclick="setSource('test')" id="src-test" class="btn-choice p-4 rounded-xl text-right">📝 מבחן לפי הרצאה (Tests)</button>
+                            <button onclick="setSource('testAll')" id="src-testAll" class="btn-choice p-4 rounded-xl text-right">🎓 מבחן לדוגמא (כללי)</button>
+                        </div>
+                    </div>
+                    <div id="lec-section" class="hidden">
+                        <p class="font-bold text-blue-300 mb-3 border-b border-slate-700 pb-1">2. בחר הרצאה:</p>
+                        <div id="lec-buttons" class="grid grid-cols-4 gap-2"></div>
+                    </div>
+                </div>
+
+                <div class="space-y-6">
+                    <div id="mode-section">
+                        <p class="font-bold text-blue-300 mb-3 border-b border-slate-700 pb-1">3. סוג שאלות:</p>
+                        <div class="grid grid-cols-2 gap-2" id="mode-buttons">
+                            <button onclick="setMode('MC')" class="btn-mode btn-choice p-2 rounded-lg text-sm" id="mode-MC">אמריקאי</button>
+                            <button onclick="setMode('FITB')" class="btn-mode btn-choice p-2 rounded-lg text-sm" id="mode-FITB">השלמה</button>
+                            <button onclick="setMode('OPEN')" class="btn-mode btn-choice p-2 rounded-lg text-sm" id="mode-OPEN">פתוחה</button>
+                            <button onclick="setMode('MIX')" class="btn-mode btn-choice p-2 rounded-lg text-sm" id="mode-MIX">מעורב</button>
+                        </div>
+                    </div>
+                    <div id="count-section">
+                        <p class="font-bold text-blue-300 mb-3 border-b border-slate-700 pb-1">4. כמות שאלות לסבב:</p>
+                        <select id="q-count" class="w-full bg-slate-900 border border-slate-700 p-3 rounded-xl outline-none">
+                            <option value="5">5 שאלות</option>
+                            <option value="10" selected>10 שאלות</option>
+                            <option value="20">20 שאלות</option>
+                            <option value="999">הכל</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <button id="start-btn" onclick="initSession(false)" class="hidden w-full mt-10 bg-emerald-600 hover:bg-emerald-500 py-5 rounded-2xl font-black text-2xl shadow-xl transition-all">התחל תרגול 🚀</button>
+        </div>
+
+        <div id="screen-game" class="hidden glass-panel p-8 rounded-3xl shadow-2xl border border-slate-700">
+            <div class="flex justify-between items-center mb-8 bg-slate-900/50 p-3 rounded-xl">
+                <span id="game-info" class="text-blue-400 font-mono font-bold text-sm"></span>
+                <div id="game-score" class="text-emerald-400 font-bold px-4 py-1 rounded-full border border-emerald-500/30 font-mono">ניקוד: 0</div>
+            </div>
+            <div id="q-container" class="min-h-[400px] flex flex-col justify-center">
+                <h2 id="q-text" class="text-3xl font-bold text-center mb-10 leading-relaxed px-4"></h2>
+                <div id="ans-area" class="w-full max-w-2xl mx-auto space-y-4"></div>
+            </div>
+            <div class="mt-8 pt-6 border-t border-slate-700 flex justify-between items-center">
+                <button onclick="location.reload()" class="text-slate-500 hover:text-white transition-colors">סיום תרגול וחזרה</button>
+                <button id="next-btn" onclick="nextQuestion()" class="hidden bg-blue-600 hover:bg-blue-500 px-12 py-3 rounded-xl font-bold text-lg shadow-lg">המשך ←</button>
+            </div>
+        </div>
+
+        <div id="screen-summary" class="hidden glass-panel p-12 rounded-3xl shadow-2xl border border-slate-700 text-center">
+            <h2 class="text-4xl font-black text-blue-400 mb-6 italic">סיכום סבב</h2>
+            <div class="text-2xl mb-2">הציון הנוכחי:</div>
+            <div class="text-8xl font-black mb-6 text-emerald-400" id="summary-grade">0</div>
+            <p class="text-xl text-slate-300 mb-10" id="summary-stats"></p>
+            <div class="flex flex-col gap-4 max-w-sm mx-auto">
+                <button id="btn-continue-session" onclick="startBatch()" class="hidden bg-blue-600 py-4 rounded-xl font-bold text-xl hover:bg-blue-500 transition-all">המשך לשאלות הבאות</button>
+                <button id="btn-retry-wrongs" onclick="initSession(true)" class="hidden bg-orange-600 py-4 rounded-xl font-bold text-xl text-white hover:bg-orange-500 transition-all">תרגל שאלות שטעיתי בהן</button>
+                <button onclick="location.reload()" class="bg-slate-700 py-4 rounded-xl font-bold text-xl">חזרה לתפריט הראשי</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
